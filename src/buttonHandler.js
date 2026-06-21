@@ -32,8 +32,12 @@ module.exports = async function handleButton(interaction) {
     const closeRow = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId('closeticket_close')
-        .setLabel('Close Ticket')
-        .setStyle(ButtonStyle.Secondary)
+        .setLabel('🔒 Close Ticket')
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId('deleteticket_delete')
+        .setLabel('🗑️ Delete Ticket')
+        .setStyle(ButtonStyle.Danger)
     );
 
     if (order) {
@@ -77,13 +81,44 @@ module.exports = async function handleButton(interaction) {
     return interaction.reply({ content: `Ticket created: <#${channel.id}>`, ephemeral: true });
   }
 
-  // ── Close Ticket ─────────────────────────────────────────────────────────
+  // ── Close Ticket (hide from client, keep for admins) ─────────────────────
   if (action === 'closeticket') {
     if (!interaction.member.roles.cache.has(process.env.ADMIN_ROLE_ID)) {
       return interaction.reply({ content: 'Only admins can close tickets.', ephemeral: true });
     }
-    await interaction.reply({ content: 'Closing ticket in 3 seconds...' });
-    setTimeout(() => interaction.channel.delete().catch(console.error), 3000);
+
+    // Remove view permission from every non-role, non-guild overwrite (i.e. the ticket user)
+    for (const [id, overwrite] of interaction.channel.permissionOverwrites.cache) {
+      if (overwrite.type === 1) { // 1 = member overwrite
+        await interaction.channel.permissionOverwrites.delete(id);
+      }
+    }
+
+    const deleteRow = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('deleteticket_delete')
+        .setLabel('🗑️ Delete Ticket')
+        .setStyle(ButtonStyle.Danger)
+    );
+
+    await interaction.update({
+      embeds: [new EmbedBuilder()
+        .setTitle('🔒 Ticket Closed')
+        .setColor(0x99AAB5)
+        .setDescription('This ticket has been closed. Only admins can see it now.')
+        .setTimestamp()],
+      components: [deleteRow]
+    });
+    return;
+  }
+
+  // ── Delete Ticket (permanent) ─────────────────────────────────────────────
+  if (action === 'deleteticket') {
+    if (!interaction.member.roles.cache.has(process.env.ADMIN_ROLE_ID)) {
+      return interaction.reply({ content: 'Only admins can delete tickets.', ephemeral: true });
+    }
+    await interaction.reply({ content: 'Deleting ticket...' });
+    setTimeout(() => interaction.channel.delete().catch(console.error), 1500);
     return;
   }
 
