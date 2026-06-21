@@ -2,11 +2,13 @@ const { EmbedBuilder, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, Butt
 const db = require('./database');
 
 module.exports = async function handleButton(interaction) {
-  const [action, orderIdStr] = interaction.customId.split('_');
+  const [action, second] = interaction.customId.split('_');
 
+  // ── Open Ticket ──────────────────────────────────────────────────────────
   if (action === 'openticket') {
     const existing = interaction.guild.channels.cache.find(
-      c => c.name === `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '')}` && c.parentId === process.env.TICKET_CATEGORY_ID
+      c => c.name === `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '')}` &&
+           c.parentId === process.env.TICKET_CATEGORY_ID
     );
     if (existing) {
       return interaction.reply({ content: `You already have an open ticket: <#${existing.id}>`, ephemeral: true });
@@ -22,26 +24,60 @@ module.exports = async function handleButton(interaction) {
       ],
     });
 
+    // Check if user has a pending order
+    const order = db.prepare(
+      "SELECT orders.*, products.name as product_name, products.price as product_price FROM orders JOIN products ON orders.product_id = products.id WHERE orders.user_id = ? AND orders.guild_id = ? AND orders.status = 'pending' ORDER BY orders.timestamp DESC LIMIT 1"
+    ).get(interaction.user.id, interaction.guildId);
+
     const closeRow = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId('closeticket_close')
         .setLabel('Close Ticket')
-        .setStyle(ButtonStyle.Danger)
+        .setStyle(ButtonStyle.Secondary)
     );
 
-    await channel.send({
-      content: `<@${interaction.user.id}> <@&${process.env.ADMIN_ROLE_ID}> — Ticket opened!`,
-      embeds: [new EmbedBuilder()
-        .setTitle('Support Ticket')
-        .setColor(0x5865F2)
-        .setDescription('Describe your issue or paste your payment proof here. An admin will assist you shortly.')
-        .setTimestamp()],
-      components: [closeRow]
-    });
+    if (order) {
+      const orderRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`approve_${order.id}`)
+          .setLabel('Approve Order')
+          .setStyle(ButtonStyle.Success),
+        new ButtonBuilder()
+          .setCustomId(`deny_${order.id}`)
+          .setLabel('Deny Order')
+          .setStyle(ButtonStyle.Danger),
+      );
+
+      await channel.send({
+        content: `<@${interaction.user.id}> <@&${process.env.ADMIN_ROLE_ID}>`,
+        embeds: [new EmbedBuilder()
+          .setTitle('Order Ticket')
+          .setColor(0xFEE75C)
+          .setDescription(`<@${interaction.user.id}> has a pending order. Verify their payment below, then approve or deny.`)
+          .addFields(
+            { name: 'Product', value: order.product_name, inline: true },
+            { name: 'Price', value: order.product_price, inline: true },
+            { name: 'Order ID', value: `#${order.id}`, inline: true },
+          )
+          .setTimestamp()],
+        components: [orderRow, closeRow]
+      });
+    } else {
+      await channel.send({
+        content: `<@${interaction.user.id}> <@&${process.env.ADMIN_ROLE_ID}>`,
+        embeds: [new EmbedBuilder()
+          .setTitle('Support Ticket')
+          .setColor(0x5865F2)
+          .setDescription('Describe your issue and an admin will assist you shortly.')
+          .setTimestamp()],
+        components: [closeRow]
+      });
+    }
 
     return interaction.reply({ content: `Ticket created: <#${channel.id}>`, ephemeral: true });
   }
 
+  // ── Close Ticket ─────────────────────────────────────────────────────────
   if (action === 'closeticket') {
     if (!interaction.member.roles.cache.has(process.env.ADMIN_ROLE_ID)) {
       return interaction.reply({ content: 'Only admins can close tickets.', ephemeral: true });
@@ -51,11 +87,12 @@ module.exports = async function handleButton(interaction) {
     return;
   }
 
+  // ── Approve / Deny (admin only) ───────────────────────────────────────────
   if (!interaction.member.roles.cache.has(process.env.ADMIN_ROLE_ID)) {
     return interaction.reply({ content: 'Only admins can do this.', ephemeral: true });
   }
-  const orderId = parseInt(orderIdStr);
 
+  const orderId = parseInt(second);
   const order = db.prepare("SELECT * FROM orders WHERE id = ? AND status = 'pending'").get(orderId);
   if (!order) {
     return interaction.reply({ content: 'Order not found or already processed.', ephemeral: true });
@@ -67,7 +104,7 @@ module.exports = async function handleButton(interaction) {
   if (action === 'approve') {
     const key = db.prepare("SELECT * FROM keys WHERE product_id = ? AND redeemed = 0 LIMIT 1").get(order.product_id);
     if (!key) {
-      return interaction.reply({ content: 'No keys available for this product. Add more with /key add.', ephemeral: true });
+      return interaction.reply({ content: 'No keys available for this product. Add more with `/key add`.', ephemeral: true });
     }
 
     db.prepare('UPDATE keys SET redeemed = 1, redeemed_by = ? WHERE id = ?').run(order.user_id, key.id);
@@ -103,7 +140,7 @@ module.exports = async function handleButton(interaction) {
         .setTimestamp()]
     });
 
-    return interaction.update({
+    await interaction.update({
       embeds: [new EmbedBuilder()
         .setTitle('Order Approved')
         .setColor(0x57F287)
@@ -115,6 +152,11 @@ module.exports = async function handleButton(interaction) {
         .setTimestamp()],
       components: []
     });
+
+    // Auto-close ticket after 5 seconds
+    await interaction.channel.send('✅ Order approved! Key sent via DM. Closing ticket in 5 seconds...');
+    setTimeout(() => interaction.channel.delete().catch(console.error), 5000);
+    return;
   }
 
   if (action === 'deny') {
@@ -140,7 +182,7 @@ module.exports = async function handleButton(interaction) {
         .setTimestamp()]
     });
 
-    return interaction.update({
+    await interaction.update({
       embeds: [new EmbedBuilder()
         .setTitle('Order Denied')
         .setColor(0xED4245)
@@ -152,5 +194,9 @@ module.exports = async function handleButton(interaction) {
         .setTimestamp()],
       components: []
     });
+
+    await interaction.channel.send('❌ Order denied. Closing ticket in 5 seconds...');
+    setTimeout(() => interaction.channel.delete().catch(console.error), 5000);
+    return;
   }
 };

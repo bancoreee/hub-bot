@@ -20,7 +20,7 @@ module.exports = {
       return interaction.reply({ content: 'You have no orders yet.', ephemeral: true });
     }
 
-    const statusEmoji = { pending: 'Pending', approved: 'Approved', denied: 'Denied' };
+    const statusEmoji = { pending: 'Pending', approved: 'Approved', denied: 'Denied', cancelled: 'Cancelled' };
 
     const embed = new EmbedBuilder()
       .setTitle('Your Orders')
