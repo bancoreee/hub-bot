@@ -44,7 +44,11 @@ client.on('interactionCreate', async interaction => {
   }
 
   if (interaction.isButton()) {
-    await handleButton(interaction);
+    try {
+      await handleButton(interaction);
+    } catch (err) {
+      console.error(err);
+    }
   }
 });
 
