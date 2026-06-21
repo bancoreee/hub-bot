@@ -51,7 +51,7 @@ module.exports = {
       const id = interaction.options.getInteger('id');
       const product = db.prepare('SELECT * FROM products WHERE id = ? AND guild_id = ?').get(id, interaction.guildId);
       if (!product) return interaction.reply({ content: 'Product not found.', ephemeral: true });
-      db.prepare('DELETE FROM products WHERE id = ?').run(id);
+      db.prepare('DELETE FROM products WHERE id = ? AND guild_id = ?').run(id, interaction.guildId);
       return interaction.reply({ content: `Product **${product.name}** removed.`, ephemeral: true });
     }
 
