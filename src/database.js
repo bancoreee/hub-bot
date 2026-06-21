@@ -36,4 +36,7 @@ db.exec(`
   );
 `);
 
+// Migrate: add gamepass_link if it doesn't exist yet
+try { db.exec('ALTER TABLE products ADD COLUMN gamepass_link TEXT'); } catch {}
+
 module.exports = db;

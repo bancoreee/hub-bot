@@ -55,8 +55,32 @@ module.exports = {
     const ordersChannel = await interaction.client.channels.fetch(process.env.ORDERS_CHANNEL_ID);
     await ordersChannel.send({ embeds: [embed], components: [row] });
 
+    const cryptoLines = [
+      process.env.BTC_ADDRESS  && `₿ Bitcoin (BTC) — \`${process.env.BTC_ADDRESS}\``,
+      process.env.ETH_ADDRESS  && `Ξ Ethereum (ETH) — \`${process.env.ETH_ADDRESS}\``,
+      process.env.SOL_ADDRESS  && `◎ Solana (SOL) — \`${process.env.SOL_ADDRESS}\``,
+      process.env.USDT_ADDRESS && `💵 USDT (TRC20) — \`${process.env.USDT_ADDRESS}\``,
+      process.env.LTC_ADDRESS  && `Ł Litecoin (LTC) — \`${process.env.LTC_ADDRESS}\``,
+      process.env.XRP_ADDRESS  && `✦ XRP — \`${process.env.XRP_ADDRESS}\``,
+      process.env.BNB_ADDRESS  && `🔶 BNB — \`${process.env.BNB_ADDRESS}\``,
+      process.env.DOGE_ADDRESS && `🐕 Dogecoin (DOGE) — \`${process.env.DOGE_ADDRESS}\``,
+    ].filter(Boolean).join('\n');
+
+    const gampassLine = product.gamepass_link
+      ? `🎮 Robux — buy the gamepass: ${product.gamepass_link}`
+      : `🎮 Robux — contact us in a ticket for the gamepass link`;
+
     return interaction.reply({
-      content: `Your order for **${product.name}** has been placed!\n\n**How to pay:**\n💳 PayPal — \`your-email@gmail.com\`\n🎮 Robux — buy the gamepass: \`https://www.roblox.com/game-pass/your-gamepass-link\`\n\nOnce you've paid, open a ticket in <#${process.env.SUPPORT_CHANNEL_ID}> with proof and your Order ID: **#${orderId}**`,
+      content: [
+        `Your order for **${product.name}** has been placed! (**Order ID: #${orderId}**)`,
+        ``,
+        `**How to pay:**`,
+        `💳 PayPal — \`your-email@gmail.com\``,
+        gampassLine,
+        cryptoLines || null,
+        ``,
+        `Once paid, open a ticket in <#${process.env.SUPPORT_CHANNEL_ID}> and send your payment proof + Order ID.`,
+      ].filter(l => l !== null).join('\n'),
       ephemeral: true
     });
   }

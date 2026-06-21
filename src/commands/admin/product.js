@@ -12,6 +12,7 @@ module.exports = {
       .addStringOption(o => o.setName('description').setDescription('Product description').setRequired(true))
       .addStringOption(o => o.setName('price').setDescription('Price e.g. $10 or R$3000').setRequired(true))
       .addRoleOption(o => o.setName('role').setDescription('Role to grant on purchase').setRequired(false))
+      .addStringOption(o => o.setName('gamepass_link').setDescription('Roblox gamepass link for payment').setRequired(false))
     )
     .addSubcommand(sub => sub
       .setName('remove')
@@ -25,6 +26,7 @@ module.exports = {
       .addStringOption(o => o.setName('name').setDescription('New name').setRequired(false))
       .addStringOption(o => o.setName('description').setDescription('New description').setRequired(false))
       .addStringOption(o => o.setName('price').setDescription('New price').setRequired(false))
+      .addStringOption(o => o.setName('gamepass_link').setDescription('New Roblox gamepass link').setRequired(false))
     ),
 
   async execute(interaction) {
@@ -40,9 +42,11 @@ module.exports = {
       const price = interaction.options.getString('price');
       const role = interaction.options.getRole('role');
 
+      const gampassLink = interaction.options.getString('gamepass_link') ?? null;
+
       const result = db.prepare(
-        'INSERT INTO products (guild_id, name, description, price, role_id) VALUES (?, ?, ?, ?, ?)'
-      ).run(interaction.guildId, name, description, price, role?.id ?? null);
+        'INSERT INTO products (guild_id, name, description, price, role_id, gamepass_link) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(interaction.guildId, name, description, price, role?.id ?? null, gampassLink);
 
       return interaction.reply({ content: `Product **${name}** added (ID: ${result.lastInsertRowid}).`, ephemeral: true });
     }
@@ -63,8 +67,9 @@ module.exports = {
       const name = interaction.options.getString('name') ?? product.name;
       const description = interaction.options.getString('description') ?? product.description;
       const price = interaction.options.getString('price') ?? product.price;
+      const gampassLink = interaction.options.getString('gamepass_link') ?? product.gamepass_link;
 
-      db.prepare('UPDATE products SET name = ?, description = ?, price = ? WHERE id = ?').run(name, description, price, id);
+      db.prepare('UPDATE products SET name = ?, description = ?, price = ?, gamepass_link = ? WHERE id = ?').run(name, description, price, gampassLink, id);
       return interaction.reply({ content: `Product **${name}** updated.`, ephemeral: true });
     }
   }
