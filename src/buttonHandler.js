@@ -1,12 +1,59 @@
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
 
 module.exports = async function handleButton(interaction) {
+  const [action, orderIdStr] = interaction.customId.split('_');
+
+  if (action === 'openticket') {
+    const existing = interaction.guild.channels.cache.find(
+      c => c.name === `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '')}` && c.parentId === process.env.TICKET_CATEGORY_ID
+    );
+    if (existing) {
+      return interaction.reply({ content: `You already have an open ticket: <#${existing.id}>`, ephemeral: true });
+    }
+
+    const channel = await interaction.guild.channels.create({
+      name: `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+      parent: process.env.TICKET_CATEGORY_ID,
+      permissionOverwrites: [
+        { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+        { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+        { id: process.env.ADMIN_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+      ],
+    });
+
+    const closeRow = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('closeticket_close')
+        .setLabel('Close Ticket')
+        .setStyle(ButtonStyle.Danger)
+    );
+
+    await channel.send({
+      content: `<@${interaction.user.id}> <@&${process.env.ADMIN_ROLE_ID}> — Ticket opened!`,
+      embeds: [new EmbedBuilder()
+        .setTitle('Support Ticket')
+        .setColor(0x5865F2)
+        .setDescription('Describe your issue or paste your payment proof here. An admin will assist you shortly.')
+        .setTimestamp()],
+      components: [closeRow]
+    });
+
+    return interaction.reply({ content: `Ticket created: <#${channel.id}>`, ephemeral: true });
+  }
+
+  if (action === 'closeticket') {
+    if (!interaction.member.roles.cache.has(process.env.ADMIN_ROLE_ID)) {
+      return interaction.reply({ content: 'Only admins can close tickets.', ephemeral: true });
+    }
+    await interaction.reply({ content: 'Closing ticket in 3 seconds...' });
+    setTimeout(() => interaction.channel.delete().catch(console.error), 3000);
+    return;
+  }
+
   if (!interaction.member.roles.cache.has(process.env.ADMIN_ROLE_ID)) {
     return interaction.reply({ content: 'Only admins can do this.', ephemeral: true });
   }
-
-  const [action, orderIdStr] = interaction.customId.split('_');
   const orderId = parseInt(orderIdStr);
 
   const order = db.prepare("SELECT * FROM orders WHERE id = ? AND status = 'pending'").get(orderId);

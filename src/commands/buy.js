@@ -55,6 +55,9 @@ module.exports = {
     const ordersChannel = await interaction.client.channels.fetch(process.env.ORDERS_CHANNEL_ID);
     await ordersChannel.send({ embeds: [embed], components: [row] });
 
-    return interaction.reply({ content: `Your order for **${product.name}** has been placed! An admin will review it shortly.`, ephemeral: true });
+    return interaction.reply({
+      content: `Your order for **${product.name}** has been placed!\n\n**How to pay:**\n💳 PayPal — \`your-email@gmail.com\`\n🎮 Robux — buy the gamepass: \`https://www.roblox.com/game-pass/your-gamepass-link\`\n\nOnce you've paid, open a ticket in <#${process.env.SUPPORT_CHANNEL_ID}> with proof and your Order ID: **#${orderId}**`,
+      ephemeral: true
+    });
   }
 };
