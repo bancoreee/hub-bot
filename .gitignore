@@ -1,3 +1,8 @@
 node_modules/
 .env
 hub.db
+.DS_Store
+*.log
+logs/
+.vscode/
+.idea/

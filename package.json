@@ -7,6 +7,9 @@
     "start": "node src/index.js",
     "deploy": "node src/deploy-commands.js"
   },
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "dependencies": {
     "better-sqlite3": "^9.4.3",
     "discord.js": "^14.14.1",
