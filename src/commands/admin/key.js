@@ -23,7 +23,7 @@ module.exports = {
     const product = db.prepare('SELECT * FROM products WHERE id = ? AND guild_id = ?').get(productId, interaction.guildId);
     if (!product) return interaction.reply({ content: 'Product not found.', ephemeral: true });
 
-    db.prepare('INSERT INTO keys (product_id, key_value) VALUES (?, ?)').run(productId, keyValue);
+    db.prepare('INSERT INTO keys (product_id, key_value, redeemed) VALUES (?, ?, 0)').run(productId, keyValue);
     db.prepare('UPDATE products SET stock_count = stock_count + 1 WHERE id = ?').run(productId);
 
     const updated = db.prepare('SELECT stock_count FROM products WHERE id = ?').get(productId);

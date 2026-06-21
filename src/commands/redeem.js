@@ -15,7 +15,10 @@ module.exports = {
       return interaction.reply({ content: 'Invalid or already redeemed key.', ephemeral: true });
     }
 
-    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(key.product_id);
+    const product = db.prepare('SELECT * FROM products WHERE id = ? AND guild_id = ?').get(key.product_id, interaction.guildId);
+    if (!product) {
+      return interaction.reply({ content: 'Invalid or already redeemed key.', ephemeral: true });
+    }
 
     db.prepare('UPDATE keys SET redeemed = 1, redeemed_by = ? WHERE id = ?').run(interaction.user.id, key.id);
     db.prepare('UPDATE products SET stock_count = stock_count - 1 WHERE id = ?').run(product.id);

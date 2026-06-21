@@ -14,7 +14,7 @@ module.exports = async function handleButton(interaction) {
     return interaction.reply({ content: 'Order not found or already processed.', ephemeral: true });
   }
 
-  const product = db.prepare('SELECT * FROM products WHERE id = ?').get(order.product_id);
+  const product = db.prepare('SELECT * FROM products WHERE id = ? AND guild_id = ?').get(order.product_id, order.guild_id);
   const auditChannel = await interaction.client.channels.fetch(process.env.AUDIT_LOG_CHANNEL_ID);
 
   if (action === 'approve') {
